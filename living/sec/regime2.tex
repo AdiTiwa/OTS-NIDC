@@ -1,28 +1,37 @@
 \section{Regime 2: Interpolation and Subcycling}\label{sec:regime2}
 
+When the ratio of optimal steps is too large for the shared step of \S\ref{sec:regime1}, we let each species keep its own optimal step and subcycle the fast species inside a macro step of the slow one. The only new ingredient is the coupling data that the fast species reads from the slow one between slow levels; the fast species' own update is still the Regime 1 scheme. Throughout this section the correction tower is at level $p=1$ (global order $4$); the general-$p$ counterparts of each statement are collected in Appendix~\ref{app:tower-sub}.
+
 \subsection{Setup and switching rule}
 
-Two species with $\dto^{(1)} < \dto^{(2)}$, so $D_1 > D_2$ and species 1 is the fast one. Define the step ratio $r = \frac{\dto^{(2)}}{\dto^{(1)}} = \frac{D_1}{D_2} > 1$. This is the same $r = h/\tau$ as in Regime 1, with $h = \dto^{(2)}$ forced onto the fast equation and $\tau = \dto^{(1)}$. The mismatch is $\varepsilon = \dto^{(2)} - \dto^{(1)} = (r-1)\,\dto^{(1)}$, as in Regime 1.
+Consider two species with $\dto^{(1)} < \dto^{(2)}$, so $D_1 > D_2$ and species 1 is the fast one. Define the step ratio
+\[
+r = \frac{\dto^{(2)}}{\dto^{(1)}} = \frac{D_1}{D_2} > 1 .
+\]
+This is the same $r = h/\tau$ as in Regime 1, with $h = \dto^{(2)}$ forced onto the fast equation and $\tau = \dto^{(1)}$, and the mismatch is again $\varepsilon = \dto^{(2)} - \dto^{(1)} = (r-1)\,\dto^{(1)}$.
 
-\begin{itemize} 
-  \item Macro step $H = \dto^{(2)}$. Write $n_r = \lfloor r \rfloor$, $\theta = r - n_r \in [0,1)$, and remainder $\rho = H - n_r\,\dto^{(1)} = \theta\,\dto^{(1)} \in [0,\dto^{(1)})$.
-  \item Switching rule: Regime 1 is stable for $r < 4$ (Theorem \ref{thm:r1-stab}), so Regime 2 is needed for $r \ge r_c$ with $r_c \in [3,4)$ a design parameter.
-  \begin{itemize}
-    \item $r_c = 3$ is the conservative choice (the uncorrected forward Euler ceiling).
-    \item Larger $r_c$ is supported by Fourier stability up to $r = 4$, but at $r = 4$ the grid mode is only marginally stable ($G_{\mathrm{mis}}(1) = 1$) and the mismatch term is $O(1)$ at grid scale. Say this explicitly and justify the choice of $r_c$ numerically.
-  \end{itemize}
-  \item Ordering within a macro step (slow first):
-  \begin{enumerate}
-    \item Advance $u^{(2)}$ from $t^k$ to $t^{k+1} = t^k + H$ with its own optimal step, using $u^{(1)}$ at $t^k$ only (explicit coupling).
-    \item Sub-cycle $u^{(1)}$ over $[t^k, t^{k+1}]$, reading $u^{(2)}$ from an interpolant built on the two known levels (and optionally history).
-  \end{enumerate}
-  This makes the slow-species coupling data a true interpolation, never an extrapolation.
-  \item Only the \emph{coupling data} needs interpolating. The fast species' own state is advanced by the Regime 1 scheme.
-\end{itemize}
+The macro step is $H = \dto^{(2)}$. We write
+\[
+n_r = \lfloor r \rfloor, \qquad \theta = r - n_r \in [0,1), \qquad \rho = H - n_r\,\dto^{(1)} = \theta\,\dto^{(1)} \in [0,\dto^{(1)}),
+\]
+so that a macro step consists of $n_r$ full optimal steps of the fast species followed by a remainder of length $\rho$.
 
-\subsection{How much interpolation is required}
+\paragraph{Switching rule.} Regime 1 is stable for $r<4$ (Theorem~\ref{thm:r1-stab}), so Regime 2 is needed only for $r \ge r_c$, with $r_c \in [3,4)$ a design parameter. The choice $r_c = 3$ is the conservative one: it is the ceiling of uncorrected forward Euler, so Regime 1 never relies on the mismatch correction for its stability. Larger $r_c$ is admitted by the Fourier analysis up to $r=4$, but the margin closes there. At $r=4$ the grid-mode factor is $G_{\mathrm{mis}}(1) = 1 + \frac{2r(r-4)}{9} = 1$, so the grid mode is only marginally stable, and the mismatch symbol $\frac{2r(r-1)}{9}s^2$ equals $\frac{8}{3}$ at $s=1$: an $O(1)$ term at grid scale rather than a small perturbation. We therefore keep $r_c < 4$ strictly and fix its value by the accuracy scan of \S\ref{sec:r2-numerics}. The ceiling $r=4$ is itself the $p=1$ case of a level-dependent ceiling (Proposition~\ref{prop:tower-rmax}): a wider stencil, either the plain tower or the stabilized tower of Remark~\ref{rem:tower-stabilized}, keeps Regime 1 stable to larger $r$, so the boundary between the two regimes is a design choice rather than a fixed constant.
 
-Let $I_q u^{(2)}$ denote the Lagrange interpolant in time of degree $q$ through $q+1$ known slow levels, and let $p$ be the level of the correction tower (global order $2p+2$).
+\paragraph{Ordering within a macro step.} We advance the slow species first:
+\begin{enumerate}
+  \item Advance $u^{(2)}$ from $t^k$ to $t^{k+1} = t^k + H$ by one optimal step \eqref{eq:coupledscheme}, using $u^{(1)}$ at $t^k$ only (explicit coupling).
+  \item Subcycle $u^{(1)}$ over $[t^k, t^{k+1}]$, reading $u^{(2)}$ from an interpolant built on the known slow levels.
+\end{enumerate}
+The slow update needs nothing new, since \eqref{eq:coupledscheme} reads $u^{(1)}$ only at $t^k$, where it is available. Because $u^{(2)}$ is known at $t^{k+1}$ before the fast species leaves $t^k$, every value the fast species reads lies between two computed slow levels: the coupling data is a true interpolation, never an extrapolation. Only this coupling data needs interpolating. With $t_m = t^k + m\,\dto^{(1)}$, the fast sub-steps are the Regime 1 scheme at $h=\dto^{(1)}$ (where the mismatch term vanishes),
+\begin{equation}\label{eq:r2-sub}
+u^{(1),m+1}_j = u^{(1),m}_j + \dto^{(1)}\Bigl[D_1\ddx u^{(1),m}_j + R_{11}u^{(1),m}_j + R_{12}\,(I_q u^{(2)})_j(t_m)\Bigr] + C^{(1),(1)}, \qquad m = 0,\dots,n_r-1,
+\end{equation}
+with $I_q$ the interpolant of \S\ref{sec:r2-interp}.
+
+\subsection{How much interpolation is required}\label{sec:r2-interp}
+
+Let $I_q u^{(2)}$ denote the Lagrange interpolant in time of degree $q$ through $q+1$ known slow levels.
 
 \begin{lemma}[Interpolation error]\label{lem:interp-err}
   For $t \in [t^k, t^{k+1}]$ and $u^{(2)}$ sufficiently smooth in time,
@@ -32,53 +41,71 @@ Let $I_q u^{(2)}$ denote the Lagrange interpolant in time of degree $q$ through 
   where $C_q$ is the Lagrange node-polynomial constant. In particular $C_1 = 1/8$.
 \end{lemma}
 
-\begin{itemize}
-  \item Proof: standard Lagrange remainder, no new content. Cite and state the constants for $q=1,2$.
-  \item Remark: since $\partial_t^2 u = D_2^2 \partial_x^4 u + \dots$ and $\dto^{(2)} = \Delta x^2/(6D_2)$, the linear case gives an error of about $\Delta x^4 |u_{xxxx}|/288$, independent of $D_2$.
-\end{itemize}
+\begin{proof}
+The Lagrange remainder gives $u^{(2)}-I_qu^{(2)} = \frac{\partial_t^{q+1}u^{(2)}(\xi)}{(q+1)!}\,\omega(t)$ with $\omega(t)=\prod_i(t-t_i)$ over the nodes, so $C_q = \max_{[t^k,t^{k+1}]}|\omega|/\bigl((q+1)!\,H^{q+1}\bigr)$. For $q=1$ the nodes are $t^k,t^{k+1}$ and $|\omega|\le H^2/4$, giving $C_1=\frac18$.
+\end{proof}
+
+\noindent For the diffusive part, $\partial_t^2 u = D_2^2 \partial_x^4 u + \dots$ and $\dto^{(2)} = \dx^2/(6D_2)$, so linear interpolation has error about $\dx^4 |u_{xxxx}|/288$, independent of $D_2$: the slow species' small diffusivity does not make its coupling data less accurate.
 
 \begin{theorem}[Degree of interpolation]\label{thm:interp-degree}
-  Suppose the fast update uses coupling data $R_{12} (I_q u^{(2)})$. Each sub-step has local error $O(\Delta x^{2q+4})$ from the coupling data, hence the global order contributed is $\min(2p+2,\,2q+2)$. In particular, $q \ge p$ is necessary and sufficient to preserve order $2p+2$.
+  Suppose the fast sub-steps use coupling data $R_{12}\,(I_q u^{(2)})(t_m)$. The coupling data contributes local error $O(\dx^{2q+4})$ per sub-step, and the subcycled scheme has global order $\min(4,\,2q+2)$. In particular, $q \ge 1$ (linear interpolation) is necessary and sufficient to preserve order $4$.
 \end{theorem}
 
-\begin{itemize}
-  \item Proof sketch to write out: the interpolation error enters multiplied by the step $h \sim \Delta x^2$, then accumulate over $O(\Delta x^{-2})$ steps. Constants grow with $r$ (the interpolation interval is $\dto^{(2)} = r\,\dto^{(1)}$) but $r$ is bounded by design.
-  \item Consequence table for the paper:
-  \begin{itemize}
-    \item $p=1$: linear interpolation (2 nodes: $t^k$, $t^{k+1}$).
-    \item $p=2$: quadratic (3 nodes, adds $t^{k-1}$).
-    \item Variant: cubic Hermite dense output using the stored derivatives $D_2\delta_x^2 u^{(2)} + R u$ that the slow step already computes. Needs no history, gives higher-order coupling error than $p=1$ requires.
-  \end{itemize}
-  \item \textbf{[Open derivation]} The correction $C^{(1),(1)}$ on each substep includes a cross term containing $R_{12}\,\partial_t u^{(2)}$. Decide how $\partial_t u^{(2)}$ is supplied (finite difference of the two slow levels, or the Hermite derivative) and check it does not lower the order.
-\end{itemize}
+\begin{proof}
+By Lemma~\ref{lem:interp-err} the coupling data has error $O(H^{q+1}) = O(\dx^{2q+2})$, since $H = r\,\dto^{(1)} \sim \dx^2$. In \eqref{eq:r2-sub} it is multiplied by $R_{12}$ and by the step $h \le \dto^{(1)} \sim \dx^2$, giving a local error $O(\dx^{2q+4})$. A macro step holds at most $n_r+1 \le r+1$ sub-steps and there are $T/H = O(\dx^{-2})$ macro steps, so $O(\dx^{-2})$ local errors accumulate, each propagated with growth at most $e^{\alpha T}$ by the stability of the steps (Theorems~\ref{thm:regime2-A} and~\ref{thm:B-stab} below); the coupling contribution is therefore $O(\dx^{2q+2})$ globally. Combined with the order $4$ of each step this gives $\min(4,2q+2)$. The leading interpolation error is generically nonzero (for $q=0$ it is $(t-t^k)\,\partial_t u^{(2)}$), so the bound is attained and $q\ge1$ is also necessary. The constants grow like $r^{q+1}$, since the interpolation interval is $H = r\,\dto^{(1)}$, but $r$ is bounded by design.
+\end{proof}
+
+\noindent At $p=1$, then, linear interpolation through $t^k$ and $t^{k+1}$ suffices and needs no slow history. The general-$p$ rule $q\ge p$ is Proposition~\ref{prop:tower-interp-degree}.
+
+The correction $C^{(1),(1)}$ in \eqref{eq:r2-sub} carries one further dependence on the slow species: a cross term of size $O(h^2)\,R_{12}\,\partial_t u^{(2)}$, which also has to be supplied between slow levels.
+
+\begin{lemma}[Cross-term data]\label{lem:cross-p1}
+  Supplying $\partial_t u^{(2)}$ on $[t^k,t^{k+1}]$ by the two-level finite difference
+  \[
+    \partial_t (I_1 u^{(2)}) = \frac{u^{(2),k+1}-u^{(2),k}}{H}
+  \]
+  preserves global order $4$.
+\end{lemma}
+
+\begin{proof}
+For the exact solution, the finite difference approximates $\partial_t u^{(2)}(t)$ to within $\frac{H}{2}\max|\partial_t^2u^{(2)}|$ for every $t\in[t^k,t^{k+1}]$. The computed levels carry the global error $O(\dx^4)$, which the division by $H\sim\dx^2$ turns into at most $O(\dx^2)$. Either way the supplied derivative is accurate to $O(H)=O(\dx^2)$, and it enters with the factor $h^2\sim\dx^4$, so the local error is $O(\dx^6)$ and the global error $O(\dx^4)$ by the same accumulation as in Theorem~\ref{thm:interp-degree}.
+\end{proof}
+
+\noindent\emph{Status:} \tagV{} in the periodic two-species test of \S\ref{sec:r2-numerics}, where dropping the cross term lowers the order to $2$ (Table~\ref{tab:regime2}): the term is necessary, and the finite difference supplies it. No new data is needed: the same two slow levels serve both the coupling data and its time derivative. The level-$p$ count is Proposition~\ref{prop:tower-dt}.
 
 \subsection{Closing the macro step}
 
-After $n_r$ full steps of $\dto^{(1)}$, the fast species has advanced $n_r\,\dto^{(1)}$ and still needs $\rho = \theta\,\dto^{(1)}$ to reach $t^{k+1}$.
+After $n_r$ full steps of $\dto^{(1)}$, the fast species has advanced $n_r\,\dto^{(1)}$ and still needs $\rho = \theta\,\dto^{(1)}$ to reach $t^{k+1}$. If $\theta=0$ the macro step closes exactly; otherwise we close it in one of two ways.
 
 \subsubsection{Method A: remainder step}
 
-\begin{itemize}
-  \item Take one final step of size $\rho$ with mismatch parameter $\varepsilon_\rho = \rho - \dto^{(1)} = (\theta - 1)\dto^{(1)} < 0$ (the Regime 1 $\varepsilon$ for this step) in Lemma \ref{thm:mismatch}, coupling data from $I_q u^{(2)}$ at the beginning of the step.
-  \item Uses a five-point stencil for $\delta_x^4$; needs no solution history.
-\end{itemize}
+Take one final step of size $\rho$ with the Regime 1 scheme \eqref{eq:coupledscheme1} at $h=\rho$. Its mismatch parameter in Lemma~\ref{thm:mismatch} is
+\[
+\varepsilon_\rho = \rho - \dto^{(1)} = (\theta - 1)\,\dto^{(1)} < 0,
+\]
+the reaction corrections are evaluated at step $\rho$ as in \S\ref{sec:regime1}, and the coupling data is $(I_q u^{(2)})(t_{n_r})$ at the beginning of the step. The identity \eqref{eq:mismatchid} holds for every $h$, so a negative mismatch needs no separate treatment. The step uses the five-point stencil of $\delta_x^4$ and no solution history.
 
 \begin{theorem}[Subcycled scheme with remainder step]\label{thm:regime2-A}
-  Let $r \ge r_c$, $q \ge p$. The scheme above has global order $2p+2$ (order 4 at $p=1$).
+  Let $r \ge r_c$ and $q \ge 1$, and let $T$ be a multiple of $H$. The subcycled scheme with remainder step has global order $4$, and on an infinite or periodic uniform grid its scalar macro amplification factor satisfies $|G_{\mathrm{NIDC}}(s)^{n_r}\,G_{\mathrm{NIDC},\rho}(s)| \le e^{\alpha H}$ uniformly in $s\in[0,1]$.
 \end{theorem}
 
-\begin{itemize}
-  \item Proof outline: Theorem \ref{thm:interp-degree} for the coupling data; Theorem \ref{thm:cpl-r1-p1} for each step (the remainder has step ratio $\rho/\dto^{(1)} = \theta < 1$); telescoping over the $n_r+1$ steps per macro step.
-  \item Stability: scalar building block is Theorem \ref{thm:r1-stab}, since full steps have step ratio $h/\tau = 1$ and the remainder has $0<h/\tau<1$. Coupled stability still open (same status as Regime 1).
-  \item Failure mode to remark on: $\theta \to 0$ gives a vanishingly short remainder. Fine for stability ($G_{\mathrm{mis}} \to 1$), but check that the mismatch term $\varepsilon_\rho \to -\dto^{(1)}$ behaves.
-\end{itemize}
+\begin{proof}
+\emph{Consistency.} The full sub-steps are the Regime 1 scheme at $h=\dto^{(1)}$, i.e.\ \eqref{eq:coupledscheme}, with local error $O(\dx^6)$ by Theorem~\ref{thm:cpl-p1}. The remainder is the Regime 1 scheme at step ratio $\rho/\dto^{(1)}=\theta<1$, with local error $O(\dx^6)$ by Theorem~\ref{thm:cpl-r1-p1}. The coupling data adds $O(\dx^6)$ per step by Theorem~\ref{thm:interp-degree} with $q\ge1$, and the cross term adds the same by Lemma~\ref{lem:cross-p1}.
+
+\emph{Stability.} The full sub-steps have $h/\tau = 1$ and the remainder has $0<h/\tau=\theta<1$, both inside the admitted range of Theorem~\ref{thm:r1-stab}; the factors are bounded by $e^{\alpha\dto^{(1)}}$ and $e^{\alpha\rho}$, and their product by $e^{\alpha(n_r\dto^{(1)}+\rho)} = e^{\alpha H}$.
+
+\emph{Accumulation.} There are $n_r+1$ steps per macro step and $T/H=O(\dx^{-2})$ macro steps. Telescoping the $O(\dx^{-2})$ local errors of size $O(\dx^6)$, each amplified by at most $e^{\alpha T}$, gives a global error $O(\dx^4)$.
+\end{proof}
+
+\noindent As in Regime 1, the stability statement covers the scalar building block only; the coupled (off-diagonal) update is still open (open item~\ref{open:stab}). At level $p$ the remainder uses the forced-step tower of Proposition~\ref{prop:tower-A}, of which the mismatch-corrected step is the $p=1$ case.
+
+\begin{remark}[Short remainders]\label{rem:short-rem}
+As $\theta\to0$ the remainder becomes vanishingly short. This is harmless. The mismatch parameter tends to $\varepsilon_\rho\to-\dto^{(1)}$, which stays bounded, and the mismatch term $\frac{\rho D_1^2\varepsilon_\rho}{2}\delta_x^4u$ carries the factor $\rho$, so nothing is divided by $\rho$. In Fourier terms its symbol is $\frac{2\theta(\theta-1)}{9}s^2$, which never exceeds $\frac{1}{18}$ in magnitude on $\theta\in(0,1)$ (the maximum is at $\theta=\frac12$) and vanishes linearly as $\theta\to0$, where $G_{\mathrm{NIDC},\rho}\to1$ and the step tends to the identity. At the other end, $\theta\to1$, the remainder tends to a full optimal step and $\varepsilon_\rho\to0$.
+\end{remark}
 
 \subsubsection{Method B: extrapolated point}
 
-\begin{itemize}
-  \item Take only the $n$ full optimal steps, with no mismatch correction. Then advance the \emph{state} to $t^{k+1}$ by extrapolating the last $q+1$ fast levels forward by a fraction $\theta$ of a step.
-  \item The extrapolation error lands on the state directly rather than being multiplied by $h$, so the degree requirement is one higher than for interpolation.
-\end{itemize}
+Take only the $n_r$ full optimal steps, with no mismatch correction, and then advance the \emph{state} to $t^{k+1}$ by extrapolating the last $q+1$ fast levels forward by a fraction $\theta$ of a step. The coupling data in the full steps is interpolated exactly as in Theorem~\ref{thm:interp-degree}. The extrapolation error lands on the state directly rather than being multiplied by $h$, so the degree requirement is one higher than for interpolation.
 
 \begin{lemma}[Extrapolation error]\label{lem:extrap-err}
   Let $E_q$ be the degree-$q$ extrapolant through $q+1$ consecutive fast levels spaced $\dto^{(1)}$ apart, evaluated at $\theta\,\dto^{(1)}$ beyond the last node. Then
@@ -87,20 +114,21 @@ After $n_r$ full steps of $\dto^{(1)}$, the fast species has advanced $n_r\,\dto
   \]
 \end{lemma}
 
-\begin{itemize}
-  \item $\Lambda_1(\theta) = \theta(1+\theta)/2$ and $\Lambda_2(\theta) = \theta(\theta+1)(\theta+2)/6$; both are $\le 1$ for $\theta \in [0,1]$.
-  \item Remark: since $\partial_t^{q+1} u \sim D_1^{q+1} \partial_x^{2q+2} u$ and $\dto^{(1)} = \Delta x^2/(6D_1)$, the constant is independent of $D_1$.
-  \item Accuracy range: the extrapolation distance is $\theta < 1$ by construction, i.e.\ less than one optimal step beyond the last node. $\Lambda_q$ grows factorially for longer distances, so this should be stated as the reason the method is limited to a single sub-step of extrapolation.
-\end{itemize}
+\begin{proof}
+The Lagrange remainder with nodes $0,-1,\dots,-q$ (in units of $\dto^{(1)}$, measured from the last node) evaluated at $\theta$ gives node polynomial $\prod_{i=0}^q(\theta+i)$.
+\end{proof}
+
+\noindent In particular $\Lambda_1(\theta) = \theta(1+\theta)/2$ and $\Lambda_2(\theta) = \theta(\theta+1)(\theta+2)/6$, both at most $1$ on $[0,1]$. Since $\partial_t^{q+1} u \sim D_1^{q+1} \partial_x^{2q+2} u$ and $\dto^{(1)} = \dx^2/(6D_1)$, the bound is again independent of $D_1$. The restriction to a fraction of one sub-step is what keeps it small: over a distance of $x$ sub-steps the constant is $\binom{x+q}{q+1}$, which exceeds $1$ as soon as $x>1$ and grows like $x^{q+1}/(q+1)!$, while the extrapolation weights grow with it and amplify errors in the data. We therefore never extrapolate beyond the single remainder.
 
 \begin{theorem}[Degree of extrapolation]\label{thm:extrap-degree}
-  The extrapolated point contributes a local error $O(\Delta x^{2q+2})$ per macro step, hence global order $\min(2p+2,\,2q)$. Order $2p+2$ therefore requires $q \ge p+1$: at $p=1$ this means quadratic extrapolation from three levels, and linear extrapolation caps the scheme at order 2.
+  The extrapolated point contributes a local error $O(\dx^{2q+2})$ per macro step, hence global order $\min(4,\,2q)$. Order $4$ therefore requires $q \ge 2$: quadratic extrapolation from three levels. Linear extrapolation caps the scheme at order $2$.
 \end{theorem}
 
-\begin{itemize}
-  \item Proof outline: Lemma \ref{lem:extrap-err} gives the local error. Telescoping over $T/H = O(\Delta x^{-2})$ macro steps.
-  \item Remark: if the extrapolated value were only used as coupling data (rather than overwriting the state), the error would again be multiplied by $h$ and the interpolation rule $q \ge p$ would apply. Relevant for an alternative fast-first ordering.
-\end{itemize}
+\begin{proof}
+Lemma~\ref{lem:extrap-err} with $\dto^{(1)}\sim\dx^2$ gives the local error $O(\dx^{2q+2})$ on the state, once per macro step. Telescoping over $T/H = O(\dx^{-2})$ macro steps, with the stability of Theorem~\ref{thm:B-stab}, gives $O(\dx^{2q})$; the full steps contribute $O(\dx^4)$ as in Theorem~\ref{thm:regime2-A}. The three extrapolation nodes lie inside the current macro step because $n_r\ge3>q$ for $r\ge r_c\ge3$.
+\end{proof}
+
+\noindent If the extrapolated value were used only as coupling data, rather than overwriting the state, its error would again be multiplied by $h$ and the interpolation rule $q\ge1$ would apply. This is the relevant count for an alternative fast-first ordering. The level-$p$ rule $q\ge p+1$, and the history it needs, are Proposition~\ref{prop:tower-extrap-degree} and Remark~\ref{rem:tower-B}.
 
 \begin{lemma}[Fourier symbol of Method B]\label{lem:B-symbol}
   With $G(s)$ the optimal-step NIDC factor \eqref{eq:factor} of \S\ref{sec:method}, the macro amplification factor for the quadratic extrapolant is
@@ -110,38 +138,97 @@ After $n_r$ full steps of $\dto^{(1)}$, the fast species has advanced $n_r\,\dto
   At the grid mode, the diffusion-only part of $G$ equals $1/3$ --- the value used in the bracket evaluation below; the full factor there is $\frac{1+a}{3}+\frac{a^2}{2}$ with $a=\eta/6$.
 \end{lemma}
 
-\begin{itemize}
-  \item \textbf{[Open]} Show $|M_B(s;\theta)| \le e^{\alpha H}$ uniformly in $s \in [0,1]$ and $\theta \in [0,1)$ for the admitted $n$. At the grid mode this reduces to $3^{-n}(1+2\theta^2)$, so check the lower bound on $n$ (i.e.\ on $r_c$) this implies.
-  \item Do this numerically first and only then try to prove it.
-\end{itemize}
+\begin{proof}
+The $n_r$ full steps multiply a Fourier mode by $G$ each, so the last three levels carry $G^{n_r}$, $G^{n_r-1}$ and $G^{n_r-2}$. The quadratic extrapolant combines them with the Lagrange weights for nodes $0,-1,-2$ evaluated at $\theta$, namely $\frac{(\theta+1)(\theta+2)}{2}$, $-\theta(\theta+2)$ and $\frac{\theta(\theta+1)}{2}$.
+\end{proof}
+
+\begin{theorem}[Scalar stability of Method B]\label{thm:B-stab}
+  Let $n_r\ge3$ and $a=\alpha\,\dto^{(1)}\ge0$. Then $0 < M_B(s;\theta) \le e^{\alpha H}$ uniformly in $s\in[0,1]$ and $\theta\in[0,1)$.
+\end{theorem}
+
+\begin{proof}
+The bracket is the quadratic extrapolant $P(\theta)$ of $g(x)=G^x$ from the nodes $x=0,-1,-2$, and the Lagrange remainder gives
+\[
+G^\theta - P(\theta) = \frac{(\ln G)^3\,G^{\xi}}{6}\,\theta(\theta+1)(\theta+2), \qquad \xi\in(-2,\theta).
+\]
+By Lemma~\ref{lem:optstab}, $\frac13 \le G \le 1+a+\frac{a^2}{2} \le e^a$.
+
+\emph{Case $G\ge1$.} The remainder is nonnegative, so $M_B = G^{n_r}P(\theta) \le G^{n_r+\theta} \le e^{a(n_r+\theta)} = e^{\alpha H}$. For positivity, write $y=1/G\in(0,1]$: the bracket $\frac{(\theta+1)(\theta+2)}{2} - \theta(\theta+2)\,y + \frac{\theta(\theta+1)}{2}y^2$ equals $1$ at $y=1$ and has $y$-derivative at most $-\theta\le0$ on $(0,1]$, so it is at least $1$ and $M_B\ge G^{n_r}>0$.
+
+\emph{Case $G<1$.} Now the remainder is negative, so $P(\theta)>G^\theta>0$ and $M_B>0$. With $\lambda = -\ln G\in(0,\ln3]$, $G^\xi\le G^{-2}$ and $\Lambda_2(\theta)\le1$,
+\[
+M_B \le G^{n_r+\theta} + \lambda^3 G^{n_r-2} \le e^{-3\lambda} + \lambda^3 e^{-\lambda},
+\]
+using $n_r\ge3$. For $\lambda\le\frac12$, $e^{-3\lambda}\le1-3\lambda+\frac{9\lambda^2}{2}$ gives a bound $1+\lambda(-3+\frac92\lambda+\lambda^2)<1$. For $\frac12\le\lambda\le\ln3$, $e^{-3\lambda}\le e^{-3/2}<0.23$ and $\lambda^3e^{-\lambda}$, increasing on $[0,3]$, is at most $(\ln3)^3/3<0.45$. Hence $M_B<1\le e^{\alpha H}$.
+\end{proof}
+
+\noindent\emph{Status:} \tagV (proof above; dense numerical sweep of $M_B/e^{\alpha H}$ over $s\in[0,1]$, $\theta\in[0,1)$, $a\in[10^{-6},10]$ and $n_r=1,\dots,8$, with maximum $1+2\times10^{-15}$, i.e.\ round-off). At the grid mode the diffusion-only factor is $M_B = 3^{-n_r}(1+2\theta^2) < 3^{1-n_r}$. Method B therefore imposes no lower bound on $n_r$, and hence on $r_c$, beyond the $n_r\ge3$ already implied by $r_c\ge3$; the sweep suggests even that condition is not needed. As for Method A, this is the scalar building block only. Positivity is special to odd $p$: at even $p$ the extrapolation degree $q=p+1$ is odd and $M_B$ can be negative at grid scale while staying bounded (Remark~\ref{rem:tower-B}).
 
 \subsection{Comparison of the two closures}
 
-\begin{itemize}
-  \item Table to include: stencil width ($\delta_x^4$ five-point for A; none for B), history storage (none for A; $q+1$ levels of the fast species for B), required degree ($q \ge p$ for A, $q \ge p+1$ for B), stability argument (reduces to Theorem \ref{thm:r1-stab} for A; needs the macro-symbol analysis for B), behaviour as $\theta \to 1$.
-  \item Recommendation to draft: A as the default (stability is inherited, no history); B as an alternative that avoids the five-point stencil in the final step but needs more history and a separate stability check.
-\end{itemize}
+Table~\ref{tab:closures} sets the two closures side by side at $p=1$.
 
-\subsection{Numerical validation}
+\begin{table}[h]
+\centering
+\caption{The two closures of the macro step at $p=1$. Both use linear interpolation of the coupling data (Theorem~\ref{thm:interp-degree}) in the full sub-steps.}
+\label{tab:closures}
+\begin{tabular}{@{}lll@{}}
+\toprule
+ & Method A (remainder step) & Method B (extrapolated point) \\
+\midrule
+Final-step stencil & five-point ($\delta_x^4$) & three-point only \\
+Fast-species history & none & $3$ levels within the macro step \\
+Required degree & interpolation $q\ge1$ & extrapolation $q\ge2$ \\
+Scalar stability & inherited (Theorem~\ref{thm:r1-stab}) & macro symbol (Theorem~\ref{thm:B-stab}) \\
+$\theta\to0$ & tends to identity (Remark~\ref{rem:short-rem}) & $\Lambda_2\to0$, returns the last level \\
+$\theta\to1$ & tends to a full optimal step, $\varepsilon_\rho\to0$ & largest constant, $\Lambda_2\to1$ \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-\begin{itemize}
-  \item Mirror Table 1 on a two-species linear system with $D_1/D_2 \in \{5, 10\}$, chosen so that $r > 4$, $T$ and boundary conditions as in the scalar test, error against the exact cosine-series solution.
-  \item Rows to include:
-  \begin{itemize}
-    \item A with $q = 1$ (expected order 4).
-    \item A with $q = 0$, a deliberately under-resolved interpolant (expected order 2): negative control for Theorem \ref{thm:interp-degree}.
-    \item B with $q = 1$ (expected order 2) and $q = 2$ (expected order 4): negative control and positive result for Theorem \ref{thm:extrap-degree}.
-    \item Forward Euler subcycled with the same step structure, as baseline.
-  \end{itemize}
-  \item Include non-integer and near-integer $r$ (e.g.\ $\theta \approx 0.1$ and $0.9$) to exercise the remainder.
-  \item Also scan $r \in \{3, 3.5, 3.9\}$ in Regime 1 against Regime 2 to justify $r_c$.
-\end{itemize}
+We take Method A as the default. Its stability is inherited directly from Regime 1, it stores no history, and every step is an instance of the same formula \eqref{eq:coupledscheme1}. Method B is the alternative when the five-point stencil is unwelcome in the final step, for instance near boundaries; it costs three stored fast levels and a separate stability argument, which Theorem~\ref{thm:B-stab} now supplies at the scalar level.
+
+\subsection{Numerical validation}\label{sec:r2-numerics}
+
+We test the two-species linear system
+\[
+u^{(1)}_t = D_1u^{(1)}_{xx} + R_{11}u^{(1)}+R_{12}u^{(2)},\qquad
+u^{(2)}_t = D_2u^{(2)}_{xx} + R_{21}u^{(1)}+R_{22}u^{(2)},\qquad
+R=\begin{pmatrix}-1&2\\ 1.5&-0.5\end{pmatrix},
+\]
+with $D_1=1$, $D_2=D_1/r$, on a periodic grid with a single Fourier mode $\kappa=2\pi$, against the exact solution $e^{TA(\kappa)}v_0$ at $T\approx0.02$ (rounded to a whole number of macro steps). For linear constant-coefficient problems a single mode is an exact test of the order, and by the mirror argument of Remark~\ref{rem:tower-bdry} it is equivalent to the homogeneous Neumann cosine test of Table~\ref{tab:scalar}. The $p=1$ corrections are the $\frac{h^2}{2}$ Taylor terms with each species' own $D_i^2\partial_x^4$ term supplied by Chu's cancellation, as in \eqref{eq:C1}; the cross terms use the PDE at the start of each step, with $\partial_tu^{(2)}$ supplied by Lemma~\ref{lem:cross-p1}. The ratios $D_1/D_2\in\{5,10\}$ place the system in Regime 2 but are integers, so $\theta=0$ and the closure is never exercised; $r=5.1$ and $5.9$ ($\theta=0.1$, $0.9$) test both ends of Remark~\ref{rem:short-rem}.
+
+\begin{table}[h]
+\centering
+\caption{Two-species convergence, periodic single-mode test, $N=16,\dots,256$. Entries are the measured order between $N=128$ and $N=256$; the last column is the relative error at $N=256$ for $r=5.9$. The orders between successive grids from $N=32$ on agree to within $0.05$ except where noted in the text.}
+\label{tab:regime2}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Method & $r=5$ & $r=5.1$ & $r=5.9$ & $r=10$ & error, $r=5.9$ \\
+\midrule
+A, $q=1$ & $4.00$ & $4.00$ & $4.00$ & $4.00$ & $1.27\text{e-}09$ \\
+A, $q=2$ & $4.00$ & $4.00$ & $4.00$ & $4.00$ & $1.27\text{e-}09$ \\
+A, $q=0$ (negative control) & $2.00$ & $2.00$ & $2.00$ & $2.01$ & $9.90\text{e-}07$ \\
+A, $q=1$, cross term dropped & $2.01$ & $2.01$ & $2.01$ & $2.03$ & $1.65\text{e-}07$ \\
+B, $q=1$ (negative control) & $4.00^{*}$ & $2.00$ & $2.00$ & $4.00^{*}$ & $6.64\text{e-}06$ \\
+B, $q=2$ & $4.00$ & $4.00$ & $4.00$ & $4.00$ & $1.55\text{e-}09$ \\
+Forward Euler, subcycled & $2.00$ & $2.00$ & $2.00$ & $2.00$ & $7.71\text{e-}06$ \\
+\bottomrule
+\multicolumn{6}{@{}l@{}}{\footnotesize $^{*}$At integer $r$ ($\theta=0$) Method B never extrapolates and coincides with Method A.}
+\end{tabular}
+\end{table}
+
+Every positive result reaches order $4$ and every negative control drops to order $2$, confirming Theorems~\ref{thm:interp-degree}, \ref{thm:regime2-A} and~\ref{thm:extrap-degree}. Two further points. Quadratic interpolation ($q=2$) changes the error only in the fourth digit, so at $p=1$ the coupling data is not the dominant error. Dropping the cross term costs two orders (its pre-asymptotic orders at $r=10$ are $4.0$, $3.3$, $2.3$, $2.0$, as the $O(\dx^2)$ term overtakes the $O(\dx^4)$ ones), so Lemma~\ref{lem:cross-p1} is necessary.
+
+\paragraph{Coupled stability.} For the same scheme we computed the spectral radius of the macro-step amplification matrix (two or three components, with the history level $u^{(2),k-1}$ for $q=2$) over $s\in[0,1]$, for exchange, rotation and one-way coupling shapes and $r\in\{4.5,\,5.5,\,10\}$. With $q\le1$, every corrected method satisfies $\rho\le e^{\mu(R)H}$, where $\mu(R)$ is the logarithmic norm bounding the exact growth, for all three shapes as long as $\rho(R)\,H\le1.8$. For exchange coupling, instability sets in at $\rho(R)\,H\approx2.6$, nearly independent of $r$, of $q$ and of the closure. The one visible effect of the interpolation degree is on rotation-type coupling: at $\rho(R)\,H\approx1$, $q=2$ adds a spurious growth of up to $7\%$ per macro step where $q=1$ adds none. This is the explicit reaction limit of the macro step rather than a multirate effect, and it disappears under refinement since $H\sim\dx^2$; the uncoupled control gives exactly the decaying-reaction bound $1.535$ of Remark~\ref{rem:tower-decay}. The contrast with multirate methods for ODEs, where the choice of interpolation can destabilize the scheme \citep{savcenco2007}, is structural: here the stiff operator (diffusion) is diagonal and never interpolated, and only the non-stiff reaction coupling is.
+
+\noindent\emph{Status:} \tagV{} for the periodic single-mode test and the stability sweep. Outstanding: the Neumann harness mirroring Table~\ref{tab:scalar}, and the scan $r\in\{3,\,3.5,\,3.9\}$ of Regime 1 against Regime 2 that fixes $r_c$.
 
 \subsection{Open items}
 
 \begin{itemize}
-  \item Coupled (off-diagonal) stability for the subcycled-and-interpolated update; only the scalar building block is covered so far.
-  \item Cross-term correction with $\partial_t u^{(2)}$ inside the sub-steps (see above).
+  \item Coupled (off-diagonal) stability for the subcycled-and-interpolated update, for both closures: the scalar building blocks (Theorems~\ref{thm:regime2-A} and~\ref{thm:B-stab}) are proved and the model sweep of \S\ref{sec:r2-numerics} finds no multirate instability, but there is no proof.
+  \item Stiff decaying reaction: the bound of Remark~\ref{rem:tower-decay} applies to every step of the subcycle.
   \item More than two species: define the ordering of the ratios and whether to nest the subcycles.
-  \item $p \ge 2$: interpolation degree $q \ge p$ and extrapolation degree $q \ge p+1$ are predicted by the same counting, but untested.
+  \item $p \ge 2$: see Appendix~\ref{app:tower-sub} and the open items of Appendix~\ref{sec:open}.
 \end{itemize}
